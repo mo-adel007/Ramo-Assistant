@@ -1,0 +1,8 @@
+# Installed into a venv created with --system-site-packages so that the
+# system PyGObject (python3-gi) / GTK remain available for pystray + clipboard.
+faster-whisper>=1.0.0
+sounddevice>=0.4.6
+numpy>=1.24
+pynput>=1.7.6
+pystray>=0.19.5
+Pillow>=10.0.0
