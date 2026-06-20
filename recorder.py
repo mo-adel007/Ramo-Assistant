@@ -22,6 +22,7 @@ class Recorder:
         self._stream: Optional[sd.InputStream] = None
         self._lock = threading.Lock()
         self._recording = False
+        self._peak = config.MIC_PEAK_INIT  # auto-gain reference
 
     @property
     def recording(self) -> bool:
@@ -34,10 +35,15 @@ class Recorder:
         with self._lock:
             self._frames.append(indata.copy())
         if self._level_cb is not None:
-            # RMS of this block, normalised to 0..1 for a 16-bit signal.
             block = indata.astype(np.float32) / 32768.0
             rms = float(np.sqrt(np.mean(block * block)) if block.size else 0.0)
-            self._level_cb(min(1.0, rms * 4.0))  # *4 = a bit of visual gain
+            # auto-gain: track a decaying peak and normalise against it so the
+            # meter stays lively regardless of how loud/quiet the mic runs.
+            self._peak = max(rms, self._peak * config.MIC_PEAK_DECAY)
+            span = max(self._peak - config.MIC_NOISE_FLOOR, config.MIC_MIN_SPAN)
+            norm = (rms - config.MIC_NOISE_FLOOR) / span
+            norm = 0.0 if norm < 0.0 else (1.0 if norm > 1.0 else norm)
+            self._level_cb(norm ** config.MIC_LEVEL_GAMMA)
 
     def start(self) -> None:
         if self._recording:

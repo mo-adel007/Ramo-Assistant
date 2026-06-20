@@ -16,7 +16,7 @@ BLOCKSIZE = 1024              # frames per sounddevice callback
 DTYPE = "int16"              # 16-bit PCM
 
 # ---- Speech-to-text --------------------------------------------------------
-MODEL_NAME = "base.en"       # English-only distil-ish base model
+MODEL_NAME = "small.en"      # English-only; better accuracy than base.en on CPU
 DEVICE = "cpu"               # <- change to "cuda" once NVIDIA drivers are set up
 COMPUTE_TYPE = "int8"        # int8 on CPU, "float16" on GPU
 BEAM_SIZE = 1                 # greedy = fastest; bump for accuracy
@@ -41,6 +41,20 @@ TRAILING_SPACE = False       # append a space after the injected text?
 # ---- Behaviour -------------------------------------------------------------
 MIN_RECORDING_MS = 250       # discard clips shorter than this (accidental taps)
 LATENCY_TARGET_S = 3.0       # success bar for a short phrase (informational)
+
+# ---- VU meter calibration (auto-gain) --------------------------------------
+# Calibrated from a real mic measurement: pauses ~0.006 RMS, speech peaks ~0.03.
+# The recorder subtracts the floor and normalises against a self-adjusting peak
+# so the bars stay responsive even on a quiet mic.
+MIC_NOISE_FLOOR = 0.006      # RMS below this counts as silence -> flat bars
+MIC_PEAK_INIT = 0.03         # starting "loud" reference
+MIC_PEAK_DECAY = 0.995       # how fast the peak reference relaxes (per block)
+MIC_MIN_SPAN = 0.008         # floor..peak span never collapses below this
+MIC_LEVEL_GAMMA = 0.6        # <1 lifts mid-volumes so normal speech reads tall
+
+# ---- Overlay branding ------------------------------------------------------
+OVERLAY_TITLE = "Ramo"           # shown on the VU overlay
+OVERLAY_SUBTITLE = "speech to text"
 
 # ---- Paths -----------------------------------------------------------------
 APP_NAME = "voice-clip"
