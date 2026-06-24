@@ -21,6 +21,51 @@ DEVICE = "cpu"               # <- change to "cuda" once NVIDIA drivers are set u
 COMPUTE_TYPE = "int8"        # int8 on CPU, "float16" on GPU
 BEAM_SIZE = 1                 # greedy = fastest; bump for accuracy
 
+# Vocabulary biasing: primes Whisper so dev/technical terms ("push", "git",
+# "pull request", "SSH"...) aren't misheard as common-word homophones.
+#
+# NOTE: Whisper truncates the prompt past ~224 tokens (keeps the tail), so this
+# is a CURATED list, not a dump. Edit the category lists below — add the names,
+# tools and acronyms YOU say most; trim ones you never use to stay in budget.
+_VOCAB = {
+    "git": [
+        "git", "GitHub", "GitLab", "commit", "push", "pull", "fetch",
+        "clone", "fork", "merge", "rebase", "branch", "checkout",
+        "pull request", "revert",
+    ],
+    "containers": [
+        "Docker", "container", "image", "registry", "Kubernetes",
+        "kubectl", "pod", "cluster", "namespace",
+    ],
+    "cicd_cloud": [
+        "CI/CD", "pipeline", "deploy", "rollback", "Terraform", "Jenkins",
+        "AWS", "Lambda", "serverless",
+    ],
+    "networking": [
+        "SSH", "HTTP", "HTTPS", "TCP", "UDP", "DNS", "port", "localhost",
+        "proxy", "load balancer", "firewall", "VPN",
+    ],
+    "web_api": [
+        "API", "REST", "GraphQL", "endpoint", "webhook", "JSON", "YAML",
+        "token",
+    ],
+    "languages": [
+        "Python", "JavaScript", "TypeScript", "Rust", "Go", "React",
+        "Node", "FastAPI",
+    ],
+    "data": [
+        "SQL", "PostgreSQL", "MySQL", "MongoDB", "Redis", "Kafka",
+        "database", "query", "schema",
+    ],
+    "cs_devops": [
+        "algorithm", "hash table", "async", "await", "thread", "regex",
+        "logs", "nginx", "bash", "sudo",
+    ],
+}
+INITIAL_PROMPT = "Software engineering and DevOps dictation. Terms: " + ", ".join(
+    term for group in _VOCAB.values() for term in group
+) + "."
+
 # ---- Hotkey ----------------------------------------------------------------
 # pynput key name for the push-to-talk trigger. Right Ctrl by default.
 TRIGGER_KEY = "ctrl_r"

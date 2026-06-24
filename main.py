@@ -59,6 +59,7 @@ class VoiceClipApp:
         self._overlay: subprocess.Popen | None = None
         self._busy = threading.Lock()  # one recording/transcription at a time
         self._model_ready = threading.Event()
+        self._target_window: str | None = None  # window focused at record-start
 
     # -- model warm-up -------------------------------------------------------
     def _warm_model(self) -> None:
@@ -99,19 +100,39 @@ class VoiceClipApp:
             ov.terminate()
 
     def _on_level(self, level: float) -> None:
+        self._overlay_send(f"{level:.4f}")
+
+    def _overlay_send(self, msg: str) -> None:
         ov = self._overlay
         if ov is None or ov.stdin is None:
             return
         try:
-            ov.stdin.write(f"{level:.4f}\n")
+            ov.stdin.write(f"{msg}\n")
             ov.stdin.flush()
         except (BrokenPipeError, ValueError, OSError):
             pass
+
+    # -- target window capture ----------------------------------------------
+    @staticmethod
+    def _capture_target_window() -> str | None:
+        """ID of the window focused right now (before the overlay pops up)."""
+        try:
+            out = subprocess.run(
+                ["xdotool", "getactivewindow"],
+                capture_output=True, text=True, check=False,
+            )
+            return out.stdout.strip() or None
+        except Exception as exc:
+            print(f"[app] could not capture target window: {exc}", flush=True)
+            return None
 
     # -- hotkey callbacks ----------------------------------------------------
     def on_start(self) -> None:
         if not self._busy.acquire(blocking=False):
             return  # already recording/transcribing
+        # Capture the target FIRST, before the overlay or anything else can
+        # perturb focus — this is the window the text will be typed into.
+        self._target_window = self._capture_target_window()
         self.tray.set_state("recording")
         self._start_overlay()
         self.recorder.start()
@@ -126,11 +147,14 @@ class VoiceClipApp:
                     pass
             return
         audio = self.recorder.stop()
-        self._stop_overlay()
         if self.recorder.duration_ms(audio) < config.MIN_RECORDING_MS:
+            self._stop_overlay()  # too short: nothing to process, tear down now
             self.tray.set_state("idle")
             self._release_busy()
             return
+        # Keep the overlay up but switch it to a "working" animation; it gets
+        # torn down only once the text has actually landed (in the worker).
+        self._overlay_send("PROCESSING")
         self.tray.set_state("transcribing")
         threading.Thread(target=self._transcribe_and_paste, args=(audio,),
                          daemon=True).start()
@@ -143,6 +167,7 @@ class VoiceClipApp:
                 pass
 
     def _transcribe_and_paste(self, audio) -> None:  # noqa: ANN001
+        target = self._target_window
         try:
             self._model_ready.wait(timeout=60)
             t0 = time.monotonic()
@@ -150,7 +175,7 @@ class VoiceClipApp:
             dt = time.monotonic() - t0
             print(f"[app] transcribed in {dt:.2f}s: {text!r}", flush=True)
             if text:
-                self.injector.inject(text)
+                self.injector.inject(text, target)
                 self.tray.set_state("done")
             else:
                 self.tray.set_state("idle")
@@ -158,6 +183,8 @@ class VoiceClipApp:
             print(f"[app] transcription error: {exc}", flush=True)
             self.tray.set_state("error")
         finally:
+            # Tear the "working" overlay down now that the text has landed.
+            self._stop_overlay()
             self._release_busy()
             # bounce back to idle after a moment
             threading.Timer(1.2, lambda: self.tray.set_state("idle")).start()

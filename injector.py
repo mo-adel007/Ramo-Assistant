@@ -61,6 +61,30 @@ class Injector:
         done.wait(timeout)
         return result.get("text", "")
 
+    # -- target window -------------------------------------------------------
+    @staticmethod
+    def window_exists(window_id: str) -> bool:
+        """True if the captured window is still alive (getwindowname succeeds)."""
+        if not window_id:
+            return False
+        return subprocess.run(
+            ["xdotool", "getwindowname", window_id],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=False,
+        ).returncode == 0
+
+    @staticmethod
+    def activate_window(window_id: str) -> None:
+        """Refocus the captured window so keystrokes land where the user spoke.
+
+        --sync blocks until the window is actually active, so the type/paste
+        that follows can't race ahead of the focus change.
+        """
+        subprocess.run(
+            ["xdotool", "windowactivate", "--sync", window_id],
+            check=False,
+        )
+
     # -- injection backends --------------------------------------------------
     @staticmethod
     def paste() -> None:
@@ -78,10 +102,24 @@ class Injector:
             check=False,
         )
 
-    def inject(self, text: str) -> bool:
-        """Inject text into the focused window per config.INJECT_MODE."""
+    def inject(self, text: str, window_id: str | None = None) -> bool:
+        """Inject text into the captured target window per config.INJECT_MODE.
+
+        When window_id is given (Willow behaviour), the text always lands in the
+        window that was focused at record-start — even if the user has since
+        clicked elsewhere. If that window is gone, the text is silently dropped
+        rather than typed into whatever happens to be focused now.
+        """
         if not text:
             return False
+
+        if window_id is not None:
+            if not self.window_exists(window_id):
+                print(f"[injector] target window {window_id} gone; dropping text",
+                      flush=True)
+                return False
+            self.activate_window(window_id)
+
         if config.TRAILING_SPACE:
             text = text + " "
 

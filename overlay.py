@@ -92,6 +92,8 @@ class Overlay:
     def __init__(self) -> None:
         self.level = 0.0
         self.alive = True
+        self.mode = "vu"            # "vu" while recording, "processing" after
+        self._proc_labelled = False  # subtitle swapped to "processing…" once
         self._t = 0.0
         self._heights = [0.05] * BARS
         # per-bar animation params so the bars dance independently
@@ -114,10 +116,11 @@ class Overlay:
             header, text=TITLE, bg=BG, fg="#4fc3f7",
             font=("Sans", 11, "bold"),
         ).pack(side="left")
-        tk.Label(
+        self._subtitle = tk.Label(
             header, text=f"  {SUBTITLE}", bg=BG, fg="#6b6b78",
             font=("Sans", 8),
-        ).pack(side="left", anchor="s", pady=(0, 2))
+        )
+        self._subtitle.pack(side="left", anchor="s", pady=(0, 2))
 
         self.canvas = tk.Canvas(
             self.root, width=INNER_W, height=INNER_H,
@@ -160,6 +163,10 @@ class Overlay:
                 continue
             if line == "STOP":
                 break
+            if line == "PROCESSING":
+                # voice is done; switch to the "working in the background" look
+                self.mode = "processing"
+                continue
             try:
                 self.level = max(0.0, min(1.0, float(line)))
             except ValueError:
@@ -170,6 +177,11 @@ class Overlay:
     def _tick(self) -> None:
         if not self.alive:
             self.root.destroy()
+            return
+
+        if self.mode == "processing":
+            self._tick_processing()
+            self.root.after(28, self._tick)
             return
 
         lvl = self.level
@@ -196,6 +208,30 @@ class Overlay:
 
         self._t += 0.12
         self.root.after(28, self._tick)                    # ~35 fps
+
+    def _tick_processing(self) -> None:
+        """A bright crest sweeps back and forth across the bars — reads as
+        'working in the background' while transcription runs off-screen."""
+        if not self._proc_labelled:
+            self._subtitle.config(text="  processing…")
+            self._proc_labelled = True
+
+        # smooth back-and-forth crest position across the row
+        centre = (0.5 + 0.5 * math.sin(self._t * 1.1)) * (BARS - 1)
+        for i in range(BARS):
+            d = abs(i - centre)
+            target = max(0.05, 1.0 - d / 2.4)   # tall near the crest, low far away
+            cur = self._heights[i]
+            cur += (target - cur) * 0.5
+            self._heights[i] = cur
+
+            x0 = GAP + i * (BAR_W + GAP)
+            x1 = x0 + BAR_W
+            top = INNER_H - cur * MAX_BAR
+            self.canvas.coords(self._bars[i], x0, top, x1, INNER_H)
+            self.canvas.itemconfig(self._bars[i], fill=_colour(cur))
+
+        self._t += 0.12
 
     def run(self) -> None:
         threading.Thread(target=self._stdin_reader, daemon=True).start()

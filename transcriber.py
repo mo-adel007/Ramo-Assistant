@@ -38,6 +38,7 @@ class Transcriber:
             language="en",
             beam_size=self.cfg.beam_size,
             vad_filter=True,  # trims leading/trailing silence
+            initial_prompt=config.INITIAL_PROMPT or None,  # bias toward jargon
         )
         text = "".join(seg.text for seg in segments).strip()
         return text
