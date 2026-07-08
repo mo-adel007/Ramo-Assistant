@@ -1,0 +1,16 @@
+# Ramo Speech-to-Text — Windows dependencies (Python 3.13, RTX 4060)
+# Core AI pipeline
+faster-whisper>=1.2.1
+ctranslate2>=4.6.0          # cp313 win_amd64 wheels since 4.6.0
+sounddevice>=0.5.5
+numpy>=2.0
+
+# OS integration
+pynput>=1.8.0              # global Right-Ctrl push-to-talk
+pystray>=0.19.5           # system tray (Windows win32 backend)
+Pillow>=10.0.0            # tray icon image
+pywin32>=306              # clipboard, SendInput, mutex, foreground window
+
+# GPU runtime (CUDA 12 / cuDNN 9) — pulled in via os.add_dll_directory at startup
+nvidia-cublas-cu12>=12.4
+nvidia-cudnn-cu12>=9.1,<10
