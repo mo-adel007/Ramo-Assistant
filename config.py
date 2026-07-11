@@ -42,10 +42,6 @@ MAX_RECORD_SECONDS = 60       # safety cap on a single utterance
 BEAM_SIZE = 5
 VAD_FILTER = True             # trim silence via built-in VAD
 
-# Clipboard behaviour: save the user's clipboard, paste, then restore it.
-RESTORE_CLIPBOARD = True
-PASTE_SETTLE_SECONDS = 0.12   # wait after Ctrl+V before restoring clipboard
-
 # Single-instance mutex name (global so it spans user sessions).
 MUTEX_NAME = "Global\\RamoSpeechToText_SingleInstance"
 

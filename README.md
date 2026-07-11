@@ -59,7 +59,7 @@ Settings live in `config.py`, overridable via environment variables:
 | `transcriber.py` | faster-whisper, GPU float16 → CPU int8 fallback |
 | `hotkey.py` | pynput Right-Ctrl push-to-talk |
 | `overlay.py` | Tkinter recording pill (owns the Tk main loop) |
-| `injector.py` | pywin32 clipboard save + Ctrl+V + restore |
+| `injector.py` | pynput keystroke typing (works in terminals too) |
 | `tray.py` | pystray Windows tray icon (own thread) |
 | `single_instance.py` | Windows named-mutex lock |
 | `config.py` | settings + CUDA DLL bootstrap |
